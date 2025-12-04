@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NavMaster: Interactive Maritime Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* Canvas Containers */
+        .canvas-wrapper { position: relative; width: 100%; height: 100%; min-height: 250px; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        
+        .tab-btn.active { background-color: #1e293b; color: white; border-color: #1e293b; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen text-slate-800">
+
+    <nav class="bg-slate-900 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center font-bold text-white">N</div>
+                    <span class="text-xl font-bold tracking-wider">NAV<span class="text-blue-400">MASTER</span></span>
+                </div>
+                <div class="hidden md:flex space-x-1">
+                    <button onclick="showTab('dashboard')" class="tab-btn active px-4 py-2 rounded-md text-sm font-medium transition-colors hover:bg-slate-700" data-tab="dashboard">Dashboard</button>
+                    <button onclick="showTab('buoyage')" class="tab-btn px-4 py-2 rounded-md text-sm font-medium transition-colors hover:bg-slate-700 text-slate-300" data-tab="buoyage">Buoyage</button>
+                    <button onclick="showTab('colregs')" class="tab-btn px-4 py-2 rounded-md text-sm font-medium transition-colors hover:bg-slate-700 text-slate-300" data-tab="colregs">COLREGS</button>
+                    <button onclick="showTab('lights')" class="tab-btn px-4 py-2 rounded-md text-sm font-medium transition-colors hover:bg-slate-700 text-slate-300" data-tab="lights">Lights</button>
+                    <button onclick="showTab('sounds')" class="tab-btn px-4 py-2 rounded-md text-sm font-medium transition-colors hover:bg-slate-700 text-slate-300" data-tab="sounds">Sounds</button>
+                    <button onclick="showTab('ai-tutor')" class="tab-btn px-4 py-2 rounded-md text-sm font-medium bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-md ml-2" data-tab="ai-tutor">AI Tutor ✨</button>
+                </div>
+                <div class="md:hidden">
+                    <button onclick="alert('Use desktop view for full experience')" class="text-slate-300 hover:text-white">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+
+        <section id="dashboard" class="view-section fade-in">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+                <h1 class="text-3xl font-bold text-slate-900 mb-2">Master of Yachts Study Hub</h1>
+                <p class="text-slate-600 mb-8 max-w-2xl">Welcome to your interactive navigation deck. Use the modules below to visualize buoyage, simulate night lights, and test your knowledge with the Gemini-powered AI tutor.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="md:col-span-1 bg-slate-50 p-6 rounded-xl border border-slate-100 flex flex-col items-center justify-center">
+                        <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">Curriculum Coverage</h3>
+                        <div class="w-48 h-48 relative">
+                            <canvas id="dashboardChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div onclick="showTab('buoyage')" class="p-5 border border-slate-200 rounded-xl hover:shadow-md hover:border-blue-300 cursor-pointer transition-all bg-white group">
+                            <div class="w-10 h-10 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center mb-3 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            </div>
+                            <h3 class="font-bold text-lg">Buoyage Regions</h3>
+                            <p class="text-sm text-slate-500">Visualize IALA A vs B differences instantly.</p>
+                        </div>
+                        <div onclick="showTab('lights')" class="p-5 border border-slate-200 rounded-xl hover:shadow-md hover:border-yellow-300 cursor-pointer transition-all bg-white group">
+                            <div class="w-10 h-10 bg-yellow-100 text-yellow-600 rounded-lg flex items-center justify-center mb-3 group-hover:bg-yellow-500 group-hover:text-white transition-colors">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                            </div>
+                            <h3 class="font-bold text-lg">Night Simulator</h3>
+                            <p class="text-sm text-slate-500">Identify vessels by masthead and sidelights.</p>
+                        </div>
+                        <div onclick="showTab('colregs')" class="p-5 border border-slate-200 rounded-xl hover:shadow-md hover:border-red-300 cursor-pointer transition-all bg-white group">
+                            <div class="w-10 h-10 bg-red-100 text-red-600 rounded-lg flex items-center justify-center mb-3 group-hover:bg-red-600 group-hover:text-white transition-colors">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            </div>
+                            <h3 class="font-bold text-lg">COLREGS Rules</h3>
+                            <p class="text-sm text-slate-500">Interactive rule cards and definitions.</p>
+                        </div>
+                        <div onclick="showTab('ai-tutor')" class="p-5 border border-slate-200 rounded-xl hover:shadow-md hover:border-indigo-300 cursor-pointer transition-all bg-white group">
+                            <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-lg flex items-center justify-center mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                            </div>
+                            <h3 class="font-bold text-lg">AI Scenario Tutor</h3>
+                            <p class="text-sm text-slate-500">Practice real-world scenarios with Gemini.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="buoyage" class="view-section hidden fade-in">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-6 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">IALA Buoyage System</h2>
+                        <p class="text-slate-500">Toggle regions to see the Lateral Mark color flip.</p>
+                    </div>
+                    <div class="flex bg-slate-100 p-1 rounded-lg">
+                        <button onclick="setRegion('A')" id="btnRegA" class="px-6 py-2 rounded-md text-sm font-bold bg-white shadow text-blue-900 transition-all">Region A</button>
+                        <button onclick="setRegion('B')" id="btnRegB" class="px-6 py-2 rounded-md text-sm font-bold text-slate-500 hover:text-slate-700 transition-all">Region B</button>
+                    </div>
+                </div>
+                
+                <div class="p-8 grid grid-cols-1 md:grid-cols-2 gap-12">
+                    <div class="text-center">
+                        <h3 class="text-lg font-bold mb-2">Port Hand Mark</h3>
+                        <p id="portDesc" class="text-sm text-slate-500 mb-4 mono">Red / Can Shape</p>
+                        <div class="bg-sky-100 rounded-xl h-64 w-full relative border-b-8 border-sky-300">
+                            <canvas id="canvasPort" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <h3 class="text-lg font-bold mb-2">Starboard Hand Mark</h3>
+                        <p id="stbdDesc" class="text-sm text-slate-500 mb-4 mono">Green / Cone Shape</p>
+                        <div class="bg-sky-100 rounded-xl h-64 w-full relative border-b-8 border-sky-300">
+                            <canvas id="canvasStbd" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 p-6 text-center text-sm text-slate-600 border-t border-slate-100">
+                    <span class="font-bold">Region A:</span> Europe, Africa, Australia, NZ. <span class="mx-2">|</span> 
+                    <span class="font-bold">Region B:</span> Americas, Japan, South Korea, Philippines.
+                </div>
+            </div>
+        </section>
+
+        <section id="colregs" class="view-section hidden fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                    <div class="p-4 bg-slate-50 border-b border-slate-100 font-bold text-slate-700">Select a Rule</div>
+                    <div class="overflow-y-auto flex-grow p-2 space-y-2" id="rulesList">
+                        </div>
+                </div>
+                <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-8 flex flex-col justify-center items-start">
+                    <span id="ruleBadge" class="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full uppercase mb-4">Select Rule</span>
+                    <h2 id="ruleTitle" class="text-3xl font-bold text-slate-900 mb-6">International Regulations</h2>
+                    <p id="ruleText" class="text-lg text-slate-600 leading-relaxed">Select a rule from the left sidebar to view the specific requirements, actions to take, and key mnemonics.</p>
+                    <div id="ruleAction" class="mt-8 p-4 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 w-full hidden">
+                        <span class="font-bold block mb-1">Required Action:</span>
+                        <span id="ruleActionText">...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="lights" class="view-section hidden fade-in">
+            <div class="bg-slate-900 rounded-xl shadow-xl overflow-hidden text-white border border-slate-700">
+                <div class="p-6 border-b border-slate-700 flex flex-wrap gap-4 justify-between items-center bg-slate-800">
+                    <div>
+                        <h2 class="text-2xl font-bold">Night Simulator</h2>
+                        <p class="text-slate-400 text-sm">Select a vessel to view its light configuration.</p>
+                    </div>
+                    <select id="vesselSelect" onchange="renderVessel()" class="bg-slate-700 border border-slate-600 text-white text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 min-w-[200px]">
+                        <option value="power50">Power Driven (< 50m)</option>
+                        <option value="powerOver50">Power Driven (> 50m)</option>
+                        <option value="nuc">Not Under Command (NUC)</option>
+                        <option value="ram">Restricted Ability to Manoeuvre</option>
+                        <option value="cbd">Constrained by Draft</option>
+                        <option value="fish">Fishing (Not Trawling)</option>
+                        <option value="trawl">Trawling</option>
+                        <option value="pilot">Pilot Vessel</option>
+                        <option value="anchor">At Anchor (> 50m)</option>
+                    </select>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2">
+                    <div class="h-[400px] relative bg-gradient-to-b from-slate-900 to-slate-800 flex items-center justify-center">
+                        <canvas id="lightsCanvas"></canvas>
+                        <div class="absolute bottom-4 left-0 w-full text-center text-slate-500 text-xs uppercase tracking-widest">Bow View</div>
+                    </div>
+                    
+                    <div class="p-8 bg-slate-800 border-l border-slate-700 flex flex-col justify-center">
+                        <div class="mb-6">
+                            <span class="text-xs font-mono text-blue-400 uppercase">Identification</span>
+                            <h3 id="lightTitle" class="text-3xl font-bold mt-1">Power Driven (< 50m)</h3>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <div class="bg-slate-700/50 p-4 rounded-lg">
+                                <span class="text-xs text-slate-400 uppercase block mb-1">Mnemonic</span>
+                                <p id="lightMnemonic" class="text-yellow-400 font-mono italic">"White over Sidelights"</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-slate-700/50 p-4 rounded-lg">
+                                    <span class="text-xs text-slate-400 uppercase block mb-1">Day Shape</span>
+                                    <p id="dayShape" class="font-bold">None</p>
+                                </div>
+                                <div class="bg-slate-700/50 p-4 rounded-lg">
+                                    <span class="text-xs text-slate-400 uppercase block mb-1">Fog Signal</span>
+                                    <p id="fogSignal" class="font-bold">1 Prolonged (2m)</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="sounds" class="view-section hidden fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-3 bg-slate-800 rounded-xl p-8 text-center shadow-lg">
+                    <h3 class="text-white font-bold mb-4">Signal Visualizer</h3>
+                    <div class="h-32 bg-slate-900 rounded-lg border border-slate-700 relative overflow-hidden flex items-center justify-center">
+                        <canvas id="soundCanvas" width="800" height="128"></canvas>
+                    </div>
+                    <p id="soundStatus" class="text-blue-400 mt-4 font-mono text-sm h-6">Click a button below...</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 class="font-bold text-slate-700 mb-4 flex items-center"><span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span>Maneuvering</h4>
+                    <div class="space-y-2">
+                        <button onclick="playSignal([0])" class="w-full text-left p-3 hover:bg-slate-50 rounded border border-slate-100 transition-colors text-sm">1 Short (Turning Stbd)</button>
+                        <button onclick="playSignal([0,0])" class="w-full text-left p-3 hover:bg-slate-50 rounded border border-slate-100 transition-colors text-sm">2 Short (Turning Port)</button>
+                        <button onclick="playSignal([0,0,0])" class="w-full text-left p-3 hover:bg-slate-50 rounded border border-slate-100 transition-colors text-sm">3 Short (Astern)</button>
+                        <button onclick="playSignal([0,0,0,0,0])" class="w-full text-left p-3 hover:bg-red-50 rounded border border-slate-100 transition-colors text-sm font-semibold text-red-600">5 Short (Danger!)</button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 class="font-bold text-slate-700 mb-4 flex items-center"><span class="w-2 h-2 bg-slate-400 rounded-full mr-2"></span>Restricted Visibility</h4>
+                    <div class="space-y-2">
+                        <button onclick="playSignal([1])" class="w-full text-left p-3 hover:bg-slate-50 rounded border border-slate-100 transition-colors text-sm">1 Prolonged (Power Making Way)</button>
+                        <button onclick="playSignal([1,1])" class="w-full text-left p-3 hover:bg-slate-50 rounded border border-slate-100 transition-colors text-sm">2 Prolonged (Power Stopped)</button>
+                        <button onclick="playSignal([1,0,0])" class="w-full text-left p-3 hover:bg-slate-50 rounded border border-slate-100 transition-colors text-sm">1 Pro + 2 Short (NUC/RAM/Fish/Sail)</button>
+                        <button onclick="playSignal([1,0,0,0])" class="w-full text-left p-3 hover:bg-slate-50 rounded border border-slate-100 transition-colors text-sm">1 Pro + 3 Short (Towed)</button>
+                    </div>
+                </div>
+                
+                 <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 class="font-bold text-slate-700 mb-4">Legend</h4>
+                    <div class="flex items-center mb-2">
+                        <div class="w-4 h-8 bg-blue-500 mr-3"></div>
+                        <span class="text-sm">Short Blast (1s)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-12 h-8 bg-blue-500 mr-3"></div>
+                        <span class="text-sm">Prolonged Blast (4-6s)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="ai-tutor" class="view-section hidden fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden h-[600px]">
+                    <div class="p-4 bg-indigo-600 text-white flex justify-between items-center">
+                        <h3 class="font-bold flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                            First Mate AI
+                        </h3>
+                        <span class="text-xs bg-indigo-500 px-2 py-1 rounded">Gemini 2.5 Flash</span>
+                    </div>
+                    <div id="chatContainer" class="flex-grow p-4 overflow-y-auto space-y-4 bg-slate-50">
+                        <div class="flex flex-col space-y-2">
+                            <div class="self-start bg-white border border-slate-200 rounded-lg rounded-tl-none p-3 max-w-[80%] shadow-sm text-sm text-slate-700">
+                                Ahoy! I'm your AI First Mate. Ask me about any rule, light configuration, or emergency procedure.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-white border-t border-slate-200">
+                        <div class="flex gap-2">
+                            <input type="text" id="chatInput" placeholder="Ex: What is Rule 19?" class="flex-grow p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 text-sm" onkeypress="handleEnter(event)">
+                            <button onclick="sendChat()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-6">
+                    <div class="bg-indigo-900 rounded-xl p-6 text-white shadow-lg relative overflow-hidden">
+                        <div class="absolute top-0 right-0 opacity-10 transform translate-x-10 -translate-y-10">
+                            <svg class="w-64 h-64" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clip-rule="evenodd"></path></svg>
+                        </div>
+                        <h3 class="text-xl font-bold mb-2">Scenario Challenge</h3>
+                        <p class="text-indigo-200 text-sm mb-6">Generate a random collision avoidance or identification scenario.</p>
+                        
+                        <div id="scenarioBox" class="bg-indigo-800/50 rounded-lg p-4 min-h-[100px] mb-4 text-sm leading-relaxed border border-indigo-700">
+                            Press the button to generate a scenario...
+                        </div>
+                        
+                        <button onclick="generateScenario()" id="btnGen" class="w-full bg-white text-indigo-900 font-bold py-3 rounded-lg hover:bg-indigo-50 transition-colors flex items-center justify-center gap-2">
+                            <span>Generate Scenario</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 flex-grow flex flex-col">
+                        <h4 class="font-bold text-slate-700 mb-2">Your Action</h4>
+                        <textarea id="scenarioAnswer" class="w-full flex-grow p-3 border border-slate-300 rounded-lg mb-4 text-sm focus:ring-2 focus:ring-indigo-500" placeholder="I would alter course to starboard..."></textarea>
+                        <button onclick="evaluateAnswer()" id="btnEval" class="bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 transition-colors">Evaluate Answer</button>
+                        <div id="evalResult" class="mt-4 text-sm hidden bg-green-50 p-3 rounded text-green-800 border border-green-200"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-slate-400 text-xs">
+            &copy; 2025 Yachtmaster Ltd. Educational Aid Only. Not for real-time navigation.
+        </div>
+    </footer>
+
+    <script>
+        // --- CONFIGURATION ---
+        const apiKey = ""; // <--- INSERT GEMINI API KEY HERE
+        
+        // --- STATE & DATA ---
+        let currentRegion = 'A';
+        const colregs = [
+            { id: 5, title: "Look-out", text: "Every vessel shall at all times maintain a proper look-out by sight and hearing...", action: "Maintain 360° vigilance." },
+            { id: 6, title: "Safe Speed", text: "Every vessel shall at all times proceed at a safe speed so that she can take proper and effective action...", action: "Slow down in traffic/fog." },
+            { id: 7, title: "Risk of Collision", text: "Such risk shall be deemed to exist if the compass bearing of an approaching vessel does not appreciably change.", action: "Check bearings often." },
+            { id: 13, title: "Overtaking", text: "Any vessel overtaking any other shall keep out of the way of the vessel being overtaken.", action: "Keep clear." },
+            { id: 14, title: "Head-on Situation", text: "When two power-driven vessels are meeting on reciprocal courses... each shall alter her course to starboard.", action: "Pass Port-to-Port." },
+            { id: 15, title: "Crossing Situation", text: "When two power-driven vessels are crossing... the vessel which has the other on her own starboard side shall keep out of the way.", action: "Give way to the right." },
+            { id: 18, title: "Responsibilities", text: "Hierarchy: NUC > RAM > CBD > Fish > Sail > Power.", action: "Know your hierarchy." }
+        ];
+
+        const vesselLights = {
+            'power50': { title: 'Power < 50m', lights: [{x:0, y:-40, c:'white', s:10}, {x:-30, y:30, c:'#ef4444', s:8}, {x:30, y:30, c:'#22c55e', s:8}], mnemonic: "White over Sidelights", shape: "None", fog: "1 Pro" },
+            'powerOver50': { title: 'Power > 50m', lights: [{x:0, y:-60, c:'white', s:10}, {x:0, y:-10, c:'white', s:10}, {x:-30, y:30, c:'#ef4444', s:8}, {x:30, y:30, c:'#22c55e', s:8}], mnemonic: "Two Mastheads", shape: "None", fog: "1 Pro" },
+            'nuc': { title: 'N.U.C.', lights: [{x:0, y:-50, c:'#ef4444', s:10}, {x:0, y:0, c:'#ef4444', s:10}], mnemonic: "Red over Red, Captain's Dead", shape: "2 Balls", fog: "1 Pro + 2 Short" },
+            'ram': { title: 'R.A.M.', lights: [{x:0, y:-60, c:'#ef4444', s:10}, {x:0, y:-10, c:'white', s:10}, {x:0, y:40, c:'#ef4444', s:10}], mnemonic: "Red White Red", shape: "Ball Diamond Ball", fog: "1 Pro + 2 Short" },
+            'cbd': { title: 'C.B.D.', lights: [{x:0, y:-60, c:'#ef4444', s:10}, {x:0, y:-10, c:'#ef4444', s:10}, {x:0, y:40, c:'#ef4444', s:10}], mnemonic: "3 Reds in a row", shape: "Cylinder", fog: "1 Pro + 2 Short" },
+            'fish': { title: 'Fishing', lights: [{x:0, y:-40, c:'#ef4444', s:10}, {x:0, y:10, c:'white', s:10}], mnemonic: "Red over White, Frying Tonight", shape: "Hourglass", fog: "1 Pro + 2 Short" },
+            'trawl': { title: 'Trawling', lights: [{x:0, y:-40, c:'#22c55e', s:10}, {x:0, y:10, c:'white', s:10}], mnemonic: "Green over White, Trawling Tonight", shape: "Hourglass", fog: "1 Pro + 2 Short" },
+            'pilot': { title: 'Pilot', lights: [{x:0, y:-40, c:'white', s:10}, {x:0, y:10, c:'#ef4444', s:10}], mnemonic: "White over Red, Pilot Ahead", shape: "Flag H", fog: "4 Short" },
+            'anchor': { title: 'Anchor > 50m', lights: [{x:-40, y:-20, c:'white', s:8}, {x:40, y:20, c:'white', s:8}], mnemonic: "Fore and Aft Anchor Lights", shape: "1 Ball", fog: "Rapid Bell + Gong" }
+        };
+
+        // --- INIT ---
+        window.onload = function() {
+            initChart();
+            renderRules();
+            setRegion('A');
+            renderVessel();
+        };
+
+        function showTab(tabId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+            
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                if(el.dataset.tab === tabId) {
+                    el.classList.add('active');
+                    el.classList.remove('text-slate-300');
+                } else {
+                    el.classList.remove('active');
+                    el.classList.add('text-slate-300');
+                }
+            });
+
+            // Refresh canvases when tab becomes visible
+            if(tabId === 'buoyage') setRegion(currentRegion);
+            if(tabId === 'lights') renderVessel();
+        }
+
+        // --- CHART ---
+        function initChart() {
+            const ctx = document.getElementById('dashboardChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Buoyage', 'COLREGS', 'Lights', 'Sounds'],
+                    datasets: [{
+                        data: [25, 35, 25, 15],
+                        backgroundColor: ['#3b82f6', '#ef4444', '#eab308', '#64748b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { cutout: '70%', plugins: { legend: { display: false } } }
+            });
+        }
+
+        // --- BUOYAGE MODULE ---
+        function setRegion(reg) {
+            currentRegion = reg;
+            const btnA = document.getElementById('btnRegA');
+            const btnB = document.getElementById('btnRegB');
+            
+            if(reg === 'A') {
+                btnA.classList.replace('text-slate-500', 'text-blue-900'); btnA.classList.add('bg-white', 'shadow');
+                btnB.classList.replace('text-blue-900', 'text-slate-500'); btnB.classList.remove('bg-white', 'shadow');
+                document.getElementById('portDesc').innerText = "Red / Can Shape";
+                document.getElementById('stbdDesc').innerText = "Green / Cone Shape";
+                drawBuoy('canvasPort', '#ef4444', 'can');
+                drawBuoy('canvasStbd', '#22c55e', 'cone');
+            } else {
+                btnB.classList.replace('text-slate-500', 'text-blue-900'); btnB.classList.add('bg-white', 'shadow');
+                btnA.classList.replace('text-blue-900', 'text-slate-500'); btnA.classList.remove('bg-white', 'shadow');
+                document.getElementById('portDesc').innerText = "Green / Can Shape";
+                document.getElementById('stbdDesc').innerText = "Red / Cone Shape";
+                drawBuoy('canvasPort', '#22c55e', 'can');
+                drawBuoy('canvasStbd', '#ef4444', 'cone');
+            }
+        }
+
+        function drawBuoy(canvasId, color, shape) {
+            const canvas = document.getElementById(canvasId);
+            // Resize for retina/display
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2 + 20;
+
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+            
+            // Water
+            ctx.fillStyle = "#bae6fd";
+            ctx.fillRect(0, cy + 40, canvas.width, canvas.height);
+
+            // Buoy
+            ctx.fillStyle = color;
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = 2;
+
+            if(shape === 'can') {
+                ctx.fillRect(cx - 40, cy - 60, 80, 100);
+                ctx.strokeRect(cx - 40, cy - 60, 80, 100);
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - 80);
+                ctx.lineTo(cx + 45, cy + 40);
+                ctx.lineTo(cx - 45, cy + 40);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+            
+            // Reflection
+            ctx.globalAlpha = 0.3;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            if(shape === 'can') ctx.fillRect(cx - 40, cy + 50, 80, 40);
+            else {
+                ctx.moveTo(cx - 45, cy + 50); ctx.lineTo(cx + 45, cy + 50); ctx.lineTo(cx, cy + 90); ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+        }
+
+        // --- COLREGS MODULE ---
+        function renderRules() {
+            const list = document.getElementById('rulesList');
+            list.innerHTML = colregs.map(r => `
+                <div onclick="selectRule(${r.id})" class="p-3 rounded border border-slate-100 hover:bg-slate-50 cursor-pointer transition-colors hover:border-blue-200">
+                    <span class="font-bold text-slate-800">Rule ${r.id}</span>
+                    <span class="text-sm text-slate-500 block truncate">${r.title}</span>
+                </div>
+            `).join('');
+        }
+
+        function selectRule(id) {
+            const rule = colregs.find(r => r.id === id);
+            document.getElementById('ruleBadge').innerText = `Rule ${rule.id}`;
+            document.getElementById('ruleTitle').innerText = rule.title;
+            document.getElementById('ruleText').innerText = rule.text;
+            document.getElementById('ruleActionText').innerText = rule.action;
+            document.getElementById('ruleAction').classList.remove('hidden');
+        }
+
+        // --- LIGHTS MODULE ---
+        function renderVessel() {
+            const key = document.getElementById('vesselSelect').value;
+            const data = vesselLights[key];
+            
+            document.getElementById('lightTitle').innerText = data.title;
+            document.getElementById('lightMnemonic').innerText = `"${data.mnemonic}"`;
+            document.getElementById('dayShape').innerText = data.shape;
+            document.getElementById('fogSignal').innerText = data.fog;
+
+            const canvas = document.getElementById('lightsCanvas');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+
+            // Ghost Ship Silhouette
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx - 60, cy + 80); ctx.lineTo(cx, cy + 100); ctx.lineTo(cx + 60, cy + 80); // Hull
+            ctx.lineTo(cx + 50, cy - 20); ctx.lineTo(cx, cy - 100); ctx.lineTo(cx - 50, cy - 20); // Superstructure
+            ctx.closePath();
+            ctx.stroke();
+
+            // Draw Lights
+            data.lights.forEach(l => {
+                // Glow
+                const grad = ctx.createRadialGradient(cx + l.x, cy + l.y, 2, cx + l.x, cy + l.y, l.s * 3);
+                grad.addColorStop(0, l.c);
+                grad.addColorStop(1, "transparent");
+                ctx.fillStyle = grad;
+                ctx.beginPath(); ctx.arc(cx + l.x, cy + l.y, l.s * 3, 0, Math.PI*2); ctx.fill();
+
+                // Core
+                ctx.fillStyle = l.c;
+                ctx.beginPath(); ctx.arc(cx + l.x, cy + l.y, l.s/1.5, 0, Math.PI*2); ctx.fill();
+            });
+        }
+
+        // --- SOUNDS MODULE ---
+        let audioCtx; 
+        // Note: Real audio usually requires user interaction first, so we use visualizer mainly.
+        // For this demo, we visualize the blocks.
+        
+        function playSignal(pattern) {
+            // pattern is array of durations: 0 = short (1s), 1 = prolonged (4s)
+            const canvas = document.getElementById('soundCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const cy = h/2;
+            
+            ctx.clearRect(0,0,w,h);
+            
+            let totalUnitWidths = 0;
+            pattern.forEach(p => totalUnitWidths += (p === 0 ? 1 : 4));
+            const gap = 0.5;
+            totalUnitWidths += (pattern.length - 1) * gap;
+            
+            const unitPx = Math.min(60, (w - 100) / totalUnitWidths);
+            
+            let currentX = (w - (totalUnitWidths * unitPx)) / 2;
+            
+            // Draw baseline
+            ctx.strokeStyle = "#475569";
+            ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
+
+            // Animation Loop
+            let step = 0;
+            
+            function drawStep() {
+                if(step >= pattern.length) return;
+                
+                const type = pattern[step];
+                const width = (type === 0 ? 1 : 4) * unitPx;
+                
+                ctx.fillStyle = "#3b82f6";
+                ctx.fillRect(currentX, cy - 20, width, 40);
+                
+                // Label
+                ctx.fillStyle = "white";
+                ctx.font = "12px Inter";
+                ctx.fillText(type===0?"1s":"4-6s", currentX + (width/2) - 8, cy + 4);
+
+                currentX += width + (gap * unitPx);
+                step++;
+                setTimeout(drawStep, type===0 ? 300 : 800); // Animation delay based on blast length
+            }
+            
+            drawStep();
+            document.getElementById('soundStatus').innerText = "Playing Signal Pattern...";
+        }
+
+        // --- AI TUTOR (GEMINI) ---
+        async function callGemini(prompt) {
+            if(!apiKey) return "Error: Please add your API Key in the source code (Line ~440) to use AI features.";
+            
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                return data.candidates[0].content.parts[0].text;
+            } catch (e) {
+                console.error(e);
+                return "Error connecting to AI. Please check your internet or API key.";
+            }
+        }
+
+        async function sendChat() {
+            const input = document.getElementById('chatInput');
+            const text = input.value;
+            if(!text) return;
+            
+            // UI Update
+            const container = document.getElementById('chatContainer');
+            container.innerHTML += `<div class="self-end bg-indigo-600 text-white rounded-lg rounded-tr-none p-3 max-w-[80%] shadow-sm text-sm mb-2">${text}</div>`;
+            input.value = "";
+            container.scrollTop = container.scrollHeight;
+
+            const prompt = `You are a Maritime Navigation Expert. Act as a strict but helpful Yachtmaster Instructor. User asks: "${text}". Keep answer under 50 words.`;
+            const reply = await callGemini(prompt);
+            
+            container.innerHTML += `<div class="self-start bg-white border border-slate-200 rounded-lg rounded-tl-none p-3 max-w-[80%] shadow-sm text-sm text-slate-700 mb-2">${reply}</div>`;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function handleEnter(e) { if(e.key === 'Enter') sendChat(); }
+
+        let currentScenarioText = "";
+
+        async function generateScenario() {
+            const btn = document.getElementById('btnGen');
+            const box = document.getElementById('scenarioBox');
+            
+            btn.disabled = true;
+            btn.innerHTML = "Generating...";
+            box.innerText = "Thinking...";
+
+            const prompt = "Generate a short, challenging maritime collision avoidance scenario involving lights or day shapes. Do not give the answer. End with 'What is your action?'.";
+            const result = await callGemini(prompt);
+            
+            currentScenarioText = result;
+            box.innerText = result;
+            btn.disabled = false;
+            btn.innerHTML = `<span>Generate New Scenario</span>`;
+            
+            // Clear previous answer
+            document.getElementById('scenarioAnswer').value = "";
+            document.getElementById('evalResult').classList.add('hidden');
+        }
+
+        async function evaluateAnswer() {
+            const answer = document.getElementById('scenarioAnswer').value;
+            if(!currentScenarioText || !answer) return;
+
+            const resDiv = document.getElementById('evalResult');
+            const btn = document.getElementById('btnEval');
+            
+            btn.innerText = "Grading...";
+            
+            const prompt = `Scenario: "${currentScenarioText}". Student Answer: "${answer}". Grade this answer based on COLREGS. Be concise (max 2 sentences). Mention the Rule number if applicable.`;
+            const feedback = await callGemini(prompt);
+            
+            resDiv.innerText = feedback;
+            resDiv.classList.remove('hidden');
+            btn.innerText = "Evaluate Answer";
+        }
+    </script>
+</body>
+</html>
